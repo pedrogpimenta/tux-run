@@ -88,3 +88,29 @@ jobs:
           name: tux-run-debug-apk
           path: build/tux-run-debug.apk
           if-no-files-found: error
+
+  publish-demo:
+    # Keeps a "demo" pre-release up to date with the latest APK from main,
+    # so the newest build can be installed straight from a phone.
+    needs: build-apk
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: tux-run-debug-apk
+
+      - name: Update the demo pre-release
+        run: |
+          SHORT_SHA="${GITHUB_SHA::7}"
+          NOTES="Latest debug build of main (${SHORT_SHA}). Install on Android by opening tux-run-demo.apk and allowing installs from unknown sources."
+          mv tux-run-debug.apk tux-run-demo.apk
+          gh release delete demo --cleanup-tag --yes || true
+          gh release create demo tux-run-demo.apk \
+            --target "$GITHUB_SHA" --prerelease \
+            --title "Tux Run demo (${SHORT_SHA})" --notes "$NOTES"
