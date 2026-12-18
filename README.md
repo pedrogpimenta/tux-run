@@ -2,7 +2,13 @@
 
 An open source, cutesy 3D endless runner starring Tux, built with [Godot 4](https://godotengine.org/) for Android.
 
-> Early days: the project is a scaffold with a placeholder boot scene. Gameplay is on its way.
+> Early days: the game is a greybox prototype built from placeholder shapes.
+
+## How to play
+
+Tux runs forward on a three-lane track. Swipe left or right to change lanes, swipe up to jump over orange hurdles, swipe down to slide under blue bars, and dodge red walls. Grab gold coins for bonus points (10 each); your score is distance plus coins, and your best score is saved on the device.
+
+On desktop, use the arrow keys or WASD (Space also jumps), or drag with the mouse.
 
 ## Requirements
 
@@ -35,9 +41,19 @@ The preset exports an arm64 APK with package id `org.tuxrun.game`, portrait orie
 
 ```
 assets/         Models, textures, audio
-scenes/boot/    Placeholder start scene (main scene for now)
-scenes/game/    Gameplay scenes (coming soon)
-scripts/        Shared GDScript
+scenes/boot/    Original placeholder scene
+scenes/game/    Gameplay scenes (main.tscn is the main scene)
+scripts/game/   Runner gameplay: main loop, player, track, swipe input
+tests/          Headless smoke test, run in CI
+```
+
+## Tests
+
+CI runs a headless gameplay smoke test before exporting the APK. Run it locally with:
+
+```sh
+godot --headless --import
+godot --headless --fixed-fps 60 -s res://tests/smoke_test.gd
 ```
 
 ## Contributing
