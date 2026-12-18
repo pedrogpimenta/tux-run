@@ -62,4 +62,4 @@ Issues and pull requests are welcome. Please open files with Godot 4.8 so scene 
 
 ## License
 
-Code is released under the [MIT License](LICENSE). Tux was created by Larry Ewing using The GIMP.
+Code is released under the [MIT License](LICENSE). Original art is released under [CC BY 4.0](LICENSE-ART). Third-party assets are listed in [CREDITS.md](CREDITS.md). Tux was created by Larry Ewing using The GIMP.
