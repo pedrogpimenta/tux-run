@@ -65,6 +65,16 @@ jobs:
       - name: Import project
         run: ~/godot-bin/Godot_v${GODOT_VERSION}-${GODOT_RELEASE}_linux.x86_64 --headless --import
 
+      - name: Gameplay smoke test
+        run: |
+          set -o pipefail
+          ~/godot-bin/Godot_v${GODOT_VERSION}-${GODOT_RELEASE}_linux.x86_64 \
+            --headless --fixed-fps 60 -s res://tests/smoke_test.gd 2>&1 | tee smoke.log
+          grep -q "SMOKE TEST PASSED" smoke.log
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" smoke.log; then
+            echo "::error::Script errors during smoke test"; exit 1
+          fi
+
       - name: Export debug APK
         run: |
           mkdir -p build
