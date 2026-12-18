@@ -117,6 +117,7 @@ Record every third-party file in [`CREDITS.md`](../CREDITS.md) and put its licen
 
 ## Licensing and originality
 
+- Original art is licensed CC BY 4.0 ([LICENSE-ART](../LICENSE-ART)); code is MIT.
 - Tux is free to use as long as Larry Ewing is credited as the original artist ([kernel.org](https://kernel.org/doc/Documentation/images/COPYING-logo)).
 - "Linux" is a trademark of Linus Torvalds ([The Linux Mark](https://www.linuxfoundation.org/legal/the-linux-mark)), so it stays out of the game's name.
 - No distro logos, no company marks, and nothing copied from existing endless runners' characters, levels or UI.
