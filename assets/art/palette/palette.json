@@ -1,0 +1,161 @@
+{
+  "swatch_px": 16,
+  "grid": 16,
+  "uv_of": "(col+0.5)/16,(row+0.5)/16",
+  "swatches": {
+    "ink": [
+      0,
+      0
+    ],
+    "snow": [
+      1,
+      0
+    ],
+    "beak": [
+      2,
+      0
+    ],
+    "hazard_red": [
+      3,
+      0
+    ],
+    "hazard_magenta": [
+      4,
+      0
+    ],
+    "pickup_cyan": [
+      5,
+      0
+    ],
+    "mint": [
+      6,
+      0
+    ],
+    "terminal_green": [
+      7,
+      0
+    ],
+    "track_neutral": [
+      8,
+      0
+    ],
+    "package_orange": [
+      9,
+      0
+    ],
+    "eye_white": [
+      10,
+      0
+    ],
+    "eye_pupil": [
+      11,
+      0
+    ],
+    "blush_pink": [
+      12,
+      0
+    ],
+    "gold": [
+      13,
+      0
+    ],
+    "wood": [
+      14,
+      0
+    ],
+    "steel": [
+      15,
+      0
+    ],
+    "ice_shelf": {
+      "sky_top": [
+        0,
+        4
+      ],
+      "sky_horizon": [
+        1,
+        4
+      ],
+      "accent": [
+        2,
+        4
+      ],
+      "ground": [
+        3,
+        4
+      ]
+    },
+    "server_farm": {
+      "sky_top": [
+        0,
+        5
+      ],
+      "sky_horizon": [
+        1,
+        5
+      ],
+      "accent": [
+        2,
+        5
+      ],
+      "ground": [
+        3,
+        5
+      ]
+    },
+    "terminal_city": {
+      "sky_top": [
+        0,
+        6
+      ],
+      "sky_horizon": [
+        1,
+        6
+      ],
+      "accent": [
+        2,
+        6
+      ],
+      "ground": [
+        3,
+        6
+      ]
+    },
+    "package_docks": {
+      "sky_top": [
+        0,
+        7
+      ],
+      "sky_horizon": [
+        1,
+        7
+      ],
+      "accent": [
+        2,
+        7
+      ],
+      "ground": [
+        3,
+        7
+      ]
+    },
+    "kernel_core": {
+      "sky_top": [
+        0,
+        8
+      ],
+      "sky_horizon": [
+        1,
+        8
+      ],
+      "accent": [
+        2,
+        8
+      ],
+      "ground": [
+        3,
+        8
+      ]
+    }
+  }
+}
