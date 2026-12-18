@@ -23,7 +23,7 @@ On desktop, use the arrow keys or WASD (Space also jumps), or drag with the mous
 
 ## Build an Android APK
 
-Every push and pull request runs the **Android debug APK** workflow in GitHub Actions. Download the APK from the run's **Artifacts** section and install it with `adb install tux-run-debug.apk`.
+Every push and pull request runs the **Android debug APK** workflow in GitHub Actions. Each push to `main` also refreshes the [demo pre-release](https://github.com/pedrogpimenta/tux-run/releases/tag/demo), which you can open on a phone to install the latest build. Download the APK from the run's **Artifacts** section and install it with `adb install tux-run-debug.apk`.
 
 To build locally:
 
@@ -62,4 +62,4 @@ Issues and pull requests are welcome. Please open files with Godot 4.8 so scene 
 
 ## License
 
-Code is released under the [MIT License](LICENSE). Tux was created by Larry Ewing using The GIMP.
+Code is released under the [MIT License](LICENSE). Original art is released under [CC BY 4.0](LICENSE-ART). Third-party assets are listed in [CREDITS.md](CREDITS.md). Tux was created by Larry Ewing using The GIMP.
