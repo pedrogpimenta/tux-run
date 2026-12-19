@@ -1,8 +1,8 @@
 class_name RunnerGame
 extends Node3D
-## Greybox endless runner: wires the player, track, input and HUD together
-## and runs the ready -> running -> game over loop. Everything is built
-## from code with placeholder shapes so the prototype has no asset deps.
+## Endless runner: wires the player, track, input and HUD together and runs
+## the ready -> running -> game over loop. The Ice Shelf world (sky, water,
+## snow, scenery) is built procedurally from code, see IceShelfKit.
 
 enum State { READY, RUNNING, GAME_OVER }
 
@@ -12,6 +12,8 @@ const SECONDS_TO_MAX_SPEED := 120.0
 const COIN_SCORE := 10
 const RESTART_DELAY := 0.8
 const SAVE_PATH := "user://save.cfg"
+const CAMERA_HEIGHT := 4.1
+const CAMERA_DISTANCE := 6.8
 
 var state := State.READY
 var speed := START_SPEED
@@ -29,6 +31,9 @@ var _coin_label: Label
 var _message_label: Label
 var _game_over_time := 0.0
 var _shake := 0.0
+var _sky_mat: ShaderMaterial
+var _water_mat: ShaderMaterial
+var _snow: CPUParticles3D
 
 
 func _ready() -> void:
@@ -48,6 +53,8 @@ func _physics_process(delta: float) -> void:
 		track.advance(step, player)
 		_update_score()
 	_update_camera(delta)
+	_water_mat.set_shader_parameter(&"scroll", distance)
+	_snow.gravity = Vector3(0.0, -1.2, speed * 1.4 if state == State.RUNNING else 0.0)
 
 
 func score() -> int:
@@ -111,12 +118,12 @@ func _try_restart() -> void:
 
 func _update_score() -> void:
 	_score_label.text = "%d" % score()
-	_coin_label.text = "Coins %d" % track.coins()
+	_coin_label.text = "Fish %d" % track.coins()
 
 
 func _update_camera(delta: float) -> void:
 	# Follow the player sideways a little and keep a slight lag on jumps.
-	var target := Vector3(player.position.x * 0.6, 4.6 + player.position.y * 0.3, 7.5)
+	var target := Vector3(player.position.x * 0.6, CAMERA_HEIGHT + player.position.y * 0.3, CAMERA_DISTANCE)
 	camera.position = camera.position.lerp(target, minf(1.0, 8.0 * delta))
 	if _shake > 0.0:
 		_shake = maxf(0.0, _shake - delta)
@@ -132,28 +139,59 @@ func _build_world() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.45, 0.7, 1.0)
-	sky_mat.sky_horizon_color = Color(0.9, 0.94, 1.0)
-	sky_mat.ground_horizon_color = Color(0.9, 0.94, 1.0)
-	sky_mat.ground_bottom_color = Color(0.75, 0.82, 0.95)
-	sky.sky_material = sky_mat
+	_sky_mat = ShaderMaterial.new()
+	_sky_mat.shader = preload("res://assets/shaders/sky_zone.gdshader")
+	sky.sky_material = _sky_mat
+	sky.radiance_size = Sky.RADIANCE_SIZE_32
 	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.9
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	# Flat, bright ambient keeps the palette colours true; the toon ramp does the rest.
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.78, 0.86, 1.0)
+	env.ambient_light_energy = 0.4
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	env.glow_enabled = true
+	env.glow_intensity = 0.55
+	env.glow_bloom = 0.0
+	env.glow_hdr_threshold = 0.95
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+	# Depth fog melts the far track into the horizon colour.
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.88, 0.93, 1.0)
-	env.fog_density = 0.012
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_light_color = Color(0.9, 0.95, 1.0)
+	env.fog_density = 1.0
+	env.fog_depth_begin = 45.0
+	env.fog_depth_end = 175.0
+	env.fog_depth_curve = 1.6
 	env.fog_sky_affect = 0.0
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
 	add_child(world_env)
 
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-50.0, -30.0, 0.0)
-	sun.light_energy = 1.1
+	sun.rotation_degrees = Vector3(-48.0, -35.0, 0.0)
+	sun.light_color = Color(1.0, 0.96, 0.88)
+	sun.light_energy = 0.92
+	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.directional_shadow_max_distance = 45.0
+	sun.shadow_blur = 0.6
 	add_child(sun)
+
+	# Toon water under the ice bridge, scrolled to match the run.
+	var water := MeshInstance3D.new()
+	water.name = "Water"
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(260.0, 240.0)
+	plane.subdivide_width = 26
+	plane.subdivide_depth = 24
+	water.mesh = plane
+	water.position = Vector3(0.0, IceShelfKit.WATER_Y, -100.0)
+	_water_mat = ShaderMaterial.new()
+	_water_mat.shader = preload("res://assets/shaders/water_toon.gdshader")
+	water.material_override = _water_mat
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(water)
 
 	track = Track.new()
 	track.name = "Track"
@@ -170,17 +208,56 @@ func _build_world() -> void:
 	# Portrait screen: lock the horizontal FOV so all three lanes always fit.
 	camera.keep_aspect = Camera3D.KEEP_WIDTH
 	camera.fov = 72.0
-	camera.position = Vector3(0.0, 4.6, 7.5)
-	camera.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
-	camera.far = 200.0
+	camera.position = Vector3(0.0, CAMERA_HEIGHT, CAMERA_DISTANCE)
+	camera.rotation_degrees = Vector3(-15.0, 0.0, 0.0)
+	camera.far = 220.0
 	add_child(camera)
 	camera.make_current()
+
+	_build_snow()
 
 	swipe = SwipeInput.new()
 	swipe.name = "SwipeInput"
 	add_child(swipe)
 	swipe.swiped.connect(_on_swiped)
 	swipe.tapped.connect(_on_tapped)
+
+
+## Gentle snowfall in front of the camera. Gravity gets the run speed
+## each frame so flakes stream past as Tux speeds up.
+func _build_snow() -> void:
+	_snow = CPUParticles3D.new()
+	_snow.name = "Snow"
+	_snow.amount = 160
+	_snow.lifetime = 3.0
+	_snow.preprocess = 3.0
+	var flake := SphereMesh.new()
+	flake.radius = 0.045
+	flake.height = 0.09
+	flake.radial_segments = 4
+	flake.rings = 2
+	var flake_mat := StandardMaterial3D.new()
+	flake_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	flake_mat.albedo_color = Color(1, 1, 1, 0.9)
+	# Fade flakes that drift right up to the lens instead of drawing a big blob.
+	flake_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	flake_mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	flake_mat.distance_fade_min_distance = 2.0
+	flake_mat.distance_fade_max_distance = 5.0
+	flake.material = flake_mat
+	_snow.mesh = flake
+	_snow.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_snow.emission_box_extents = Vector3(9.0, 4.0, 22.0)
+	_snow.position = Vector3(0.0, 7.0, -16.0)
+	_snow.direction = Vector3(0.3, -1.0, 0.0)
+	_snow.spread = 25.0
+	_snow.initial_velocity_min = 0.8
+	_snow.initial_velocity_max = 1.6
+	_snow.gravity = Vector3(0.0, -1.2, 0.0)
+	_snow.scale_amount_min = 0.6
+	_snow.scale_amount_max = 1.4
+	_snow.local_coords = false
+	add_child(_snow)
 
 
 func _build_hud() -> void:

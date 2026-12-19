@@ -2,7 +2,8 @@ class_name Track
 extends Node3D
 ## Endless track made of a fixed pool of segments. The player stays at
 ## z = 0; segments scroll towards +z and, once behind the camera, jump to
-## the far end and get a fresh layout of obstacles and coins.
+## the far end and get a fresh layout of obstacles and coins, plus a
+## random scenery chunk from IceShelfKit.
 
 signal coin_collected(total: int)
 signal player_hit(kind: StringName)
@@ -12,6 +13,7 @@ const SEGMENT_COUNT := 8
 const LANE_WIDTH := RunnerPlayer.LANE_WIDTH
 const RECYCLE_Z := 14.0 ## A segment whose far end passes this z is recycled.
 const SAFE_SEGMENTS := 2 ## Segments at the start with no obstacles.
+const CHUNK_VARIANTS := 8 ## Pre-built scenery chunks the track cycles through.
 
 ## Obstacle rows inside a segment (local z). Coins sit in the gaps.
 const ROW_OFFSETS: Array[float] = [-7.5, -22.5]
@@ -32,12 +34,18 @@ var _segments: Array[Node3D] = []
 var _segments_spawned := 0
 var _coins := 0
 var _rng := RandomNumberGenerator.new()
-var _mesh_cache := {}
-var _material_cache := {}
+var _time := 0.0
+var _last_chunk := -1
+
+## Scenery chunks and item meshes are built once and shared across restarts.
+static var _chunks: Array[IceShelfKit.Chunk] = []
+static var _mesh_cache := {}
 
 
 func _ready() -> void:
 	_rng.randomize()
+	if _chunks.is_empty():
+		_chunks = IceShelfKit.build_chunks(CHUNK_VARIANTS, 1987)
 	for i in SEGMENT_COUNT:
 		var segment := _create_segment()
 		segment.position.z = 12.0 - i * SEGMENT_LENGTH
@@ -99,35 +107,47 @@ func _create_segment() -> Node3D:
 	segment.name = "Segment%d" % _segments.size()
 	add_child(segment)
 
-	var shade := 0.82 if _segments.size() % 2 == 0 else 0.76
-	var ground := _box(Vector3(LANE_WIDTH * 3.0 + 1.0, 0.4, SEGMENT_LENGTH), Color(shade, shade, shade * 1.04))
-	ground.position = Vector3(0.0, -0.2, -SEGMENT_LENGTH * 0.5)
-	segment.add_child(ground)
-
-	# Lane dividers.
-	for x in [-LANE_WIDTH * 0.5, LANE_WIDTH * 0.5]:
-		var line := _box(Vector3(0.06, 0.02, SEGMENT_LENGTH), Color(0.62, 0.62, 0.68))
-		line.position = Vector3(x, 0.01, -SEGMENT_LENGTH * 0.5)
-		segment.add_child(line)
-
-	# Low kerbs at the track edges.
-	for side in [-1.0, 1.0]:
-		var kerb := _box(Vector3(0.5, 0.5, SEGMENT_LENGTH), Color(0.55, 0.58, 0.68))
-		kerb.position = Vector3(side * (LANE_WIDTH * 1.5 + 0.75), 0.05, -SEGMENT_LENGTH * 0.5)
-		segment.add_child(kerb)
-
-	# Scenery placeholder: random pillars on each side for a sense of speed.
-	for side in [-1.0, 1.0]:
-		for j in 3:
-			var h := _rng.randf_range(1.5, 6.0)
-			var pillar := _box(Vector3(1.2, h, 1.2), Color(0.6, 0.66, 0.8))
-			pillar.position = Vector3(side * _rng.randf_range(5.5, 9.0), h * 0.5, -SEGMENT_LENGTH * (j + 0.5) / 3.0)
-			segment.add_child(pillar)
+	var scenery := MeshInstance3D.new()
+	scenery.name = "Scenery"
+	segment.add_child(scenery)
+	for i in 3:
+		var sign := Label3D.new()
+		sign.name = "Sign%d" % i
+		sign.modulate = Color(0.12, 0.13, 0.19)
+		sign.outline_size = 0
+		sign.pixel_size = 0.004
+		sign.font_size = 80
+		sign.double_sided = false
+		sign.visible = false
+		segment.add_child(sign)
 
 	var items := Node3D.new()
 	items.name = "Items"
 	segment.add_child(items)
 	return segment
+
+
+## Gives a segment a scenery chunk, never the same one twice in a row.
+func _dress(segment: Node3D) -> void:
+	var index := _rng.randi() % _chunks.size()
+	if index == _last_chunk:
+		index = (index + 1) % _chunks.size()
+	_last_chunk = index
+	var chunk: IceShelfKit.Chunk = _chunks[index]
+	(segment.get_node("Scenery") as MeshInstance3D).mesh = chunk.mesh
+	for i in 3:
+		var sign := segment.get_node("Sign%d" % i) as Label3D
+		sign.visible = i < chunk.signs.size()
+		if sign.visible:
+			var spec: Dictionary = chunk.signs[i]
+			sign.text = spec["text"]
+			sign.position = spec["pos"]
+			var big: bool = spec.has("size")
+			sign.font_size = spec.get("size", 80)
+			sign.modulate = Color(0.12, 0.13, 0.19) if not big else Color(1.0, 1.0, 1.0)
+			sign.outline_size = 0 if not big else 28
+			sign.outline_modulate = Color(0.24, 0.5, 0.75)
+			sign.pixel_size = 0.004 if not big else 0.008
 
 
 func _populate(segment: Node3D) -> void:
@@ -136,6 +156,7 @@ func _populate(segment: Node3D) -> void:
 		child.queue_free()
 
 	_segments_spawned += 1
+	_dress(segment)
 	var safe := _segments_spawned <= SAFE_SEGMENTS
 
 	for row_index in ROW_OFFSETS.size():
@@ -175,68 +196,45 @@ func _spawn_obstacle_row(items: Node3D, row_z: float) -> void:
 
 func _obstacle(kind: StringName, lane: int, z: float) -> Node3D:
 	var data: Dictionary = OBSTACLES[kind]
-	var size: Vector3 = data["size"]
 	var root := Node3D.new()
 	root.set_meta("kind", kind)
 	root.position = Vector3(lane * LANE_WIDTH, data["bottom"], z)
 
-	var block := _box(size, data["color"])
-	block.position.y = size.y * 0.5
-	root.add_child(block)
+	if not _mesh_cache.has(kind):
+		_mesh_cache[kind] = IceShelfKit.obstacle_mesh(kind)
+	var body := MeshInstance3D.new()
+	body.mesh = _mesh_cache[kind]
+	root.add_child(body)
 
 	if kind == &"bar":
-		# Posts make the overhead bar read as a gate. They sit outside the
-		# player's hitbox so they are only visual.
-		var post_height: float = data["bottom"]
-		for side in [-1.0, 1.0]:
-			var post := _box(Vector3(0.12, post_height, 0.12), Color(0.3, 0.32, 0.4))
-			post.position = Vector3(side * (size.x * 0.5 - 0.06), -post_height * 0.5, 0.0)
-			root.add_child(post)
+		# The infinite loop coil spins around the lane axis.
+		if not _mesh_cache.has(&"coil"):
+			_mesh_cache[&"coil"] = IceShelfKit.loop_coil_mesh()
+		var coil := MeshInstance3D.new()
+		coil.mesh = _mesh_cache[&"coil"]
+		coil.position.y = 0.7
+		coil.add_to_group(&"spinners")
+		root.add_child(coil)
 	return root
 
 
 func _coin() -> Node3D:
+	# Coins are gold fish in the Ice Shelf; the gameplay still calls them coins.
 	var coin := MeshInstance3D.new()
 	coin.set_meta("kind", &"coin")
-	if not _mesh_cache.has(&"coin"):
-		var mesh := CylinderMesh.new()
-		mesh.top_radius = 0.32
-		mesh.bottom_radius = 0.32
-		mesh.height = 0.08
-		_mesh_cache[&"coin"] = mesh
-	coin.mesh = _mesh_cache[&"coin"]
-	coin.rotation.x = PI * 0.5
-	coin.material_override = _material(Color(1.0, 0.82, 0.2), 0.6)
+	if not _mesh_cache.has(&"fish"):
+		_mesh_cache[&"fish"] = IceShelfKit.fish_mesh()
+	coin.mesh = _mesh_cache[&"fish"]
+	coin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	coin.add_to_group(&"coins")
 	return coin
 
 
 func _process(delta: float) -> void:
+	_time += delta
 	for coin in get_tree().get_nodes_in_group(&"coins"):
-		(coin as Node3D).rotate_y(delta * 3.0)
-
-
-func _box(size: Vector3, color: Color) -> MeshInstance3D:
-	var key := "box_%s" % size
-	if not _mesh_cache.has(key):
-		var mesh := BoxMesh.new()
-		mesh.size = size
-		_mesh_cache[key] = mesh
-	var instance := MeshInstance3D.new()
-	instance.mesh = _mesh_cache[key]
-	instance.material_override = _material(color)
-	return instance
-
-
-func _material(color: Color, emission := 0.0) -> StandardMaterial3D:
-	var key := "%s_%s" % [color, emission]
-	if not _material_cache.has(key):
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = color
-		mat.roughness = 0.85
-		if emission > 0.0:
-			mat.emission_enabled = true
-			mat.emission = color
-			mat.emission_energy_multiplier = emission
-		_material_cache[key] = mat
-	return _material_cache[key]
+		var c := coin as Node3D
+		c.rotate_y(delta * 2.5)
+		c.position.y = 0.85 + sin(_time * 4.0 + c.position.z * 0.5) * 0.12
+	for spinner in get_tree().get_nodes_in_group(&"spinners"):
+		(spinner as Node3D).rotate_x(-delta * 5.0)

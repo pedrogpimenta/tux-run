@@ -66,6 +66,8 @@ The palette lives in [`assets/art/palette/`](../assets/art/palette/README.md). T
 | --- | --- |
 | `toon_palette.gdshader` | All props, track, obstacles and Tux. Palette lookup (by UV or a picked swatch), 2-step toon ramp, fresnel rim, vertex-colour AO, optional glow for pickups. |
 | `sky_gradient.gdshader` | Two-colour gradient sky per zone. No HDRI. |
+| `sky_zone.gdshader` | Gradient sky plus sun, two procedural mountain ranges and drifting clouds. Used by the Ice Shelf. |
+| `water_toon.gdshader` | Two-tone toon water with sparkle streaks that scroll with the run. |
 | `blob_shadow.gdshader` | Soft round shadow quad under movers. Preferred over real-time shadows on low-end phones. |
 
 Lighting: one `DirectionalLight3D`, no other dynamic lights. Glow comes from emissive colour. UI uses a rounded sans (Fredoka or Nunito, SIL OFL), pill buttons and touch targets of at least 48 dp.

@@ -2,11 +2,13 @@
 
 An open source, cutesy 3D endless runner starring Tux, built with [Godot 4](https://godotengine.org/) for Android.
 
-> Early days: the game is a greybox prototype built from placeholder shapes.
+> Early days: the first zone, the Ice Shelf, is playable. Its world, obstacles and Tux are built procedurally from low-poly primitives in code, styled by the [art direction](docs/art-direction.md).
+
+![Tux running across the Ice Shelf](docs/images/ice-shelf.png)
 
 ## How to play
 
-Tux runs forward on a three-lane track. Swipe left or right to change lanes, swipe up to jump over orange hurdles, swipe down to slide under blue bars, and dodge red walls. Grab gold coins for bonus points (10 each); your score is distance plus coins, and your best score is saved on the device.
+Tux runs forward on a three-lane track. Swipe left or right to change lanes, swipe up to jump over broken dependencies (orange crates with a snapped barrier), swipe down to belly-slide under infinite loops (spinning magenta coils), and dodge the red Kernel Panic blocks. Grab gold fish for bonus points (10 each); your score is distance plus fish, and your best score is saved on the device.
 
 On desktop, use the arrow keys or WASD (Space also jumps), or drag with the mouse.
 
@@ -44,8 +46,21 @@ assets/         Models, textures, audio
 scenes/boot/    Original placeholder scene
 scenes/game/    Gameplay scenes (main.tscn is the main scene)
 scripts/game/   Runner gameplay: main loop, player, track, swipe input
+scripts/art/    MeshKit (merges primitives into palette-coloured meshes) and shared toon materials
+scripts/world/  IceShelfKit: procedural Ice Shelf track chunks, props, obstacles and pickups
 tests/          Headless smoke test, run in CI
+tools/          Palette generator and a screenshot script
 ```
+
+## Screenshots
+
+`tools/screenshot.gd` renders the game after a few seconds and saves a PNG. It needs a display (use `xvfb-run` on a headless machine):
+
+```sh
+godot --rendering-method mobile --resolution 720x1280 --fixed-fps 60 -s res://tools/screenshot.gd -- shot.png 4 run
+```
+
+The last argument is `run`, `ready`, `jump`, `slide` or `showcase` (one of each obstacle in front of Tux).
 
 ## Tests
 

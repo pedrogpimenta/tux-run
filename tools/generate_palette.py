@@ -35,6 +35,15 @@ for r,(z,cols) in enumerate(zones, start=4):
     names[z]={"sky_top":[0,r],"sky_horizon":[1,r],"accent":[2,r],"ground":[3,r]}
 # row 9: neutral grey ramp from ink to snow
 for c in range(16): grid[9][c]=mix(hx("#1E2230"),hx("#F7F3EA"),c/15)
+# row 10: Ice Shelf scenery colours (water, ice, pines, huts, lanterns)
+ice_extras = [
+ ("sky_deep","#6FBDF2"),("water","#3FB0DE"),("water_deep","#2A7FC0"),("ice","#A9E4F7"),
+ ("ice_shade","#76C2E6"),("pine","#3A9E78"),("pine_dark","#24735A"),("snow_shadow","#CADDF0"),
+ ("lantern","#FFC86B"),("hut_red","#E85D5F"),("rock","#8B94B3"),("ice_glow","#A6F3FF"),
+ ("cloud","#FFFFFF"),("deck","#DDEBF8"),("plank","#E3A878"),("scarf","#FF6F91"),
+]
+for c,(n,h) in enumerate(ice_extras):
+    grid[10][c]=hx(h); names[n]=[c,10]
 img=Image.new("RGB",(256,256),hx("#FF00FF"))  # magenta = unused, easy to spot
 for r in range(16):
     for c in range(16):
