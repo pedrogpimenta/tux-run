@@ -12,6 +12,7 @@ Regenerate it with `python3 tools/generate_palette.py assets/art/palette/palette
 | 3 | Pale tint (65% lighter) |
 | 4 to 8 | One row per zone: sky top, sky horizon, accent, ground, then a ramp from ground to accent. Ice Shelf, Server Farm, Terminal City, Package Docks, Kernel Core |
 | 9 | Grey ramp from ink to snow |
+| 10 | Ice Shelf scenery: sky deep, water, water deep, ice, ice shade, pine, pine dark, snow shadow, lantern, hut red, rock, ice glow, cloud, deck, plank, scarf |
 
 Core colours in row 0:
 
