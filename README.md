@@ -27,6 +27,19 @@ On desktop, use the arrow keys or WASD (Space also jumps), or drag with the mous
 
 Every push and pull request runs the **Android debug APK** workflow in GitHub Actions. Each push to `main` also refreshes the [demo pre-release](https://github.com/pedrogpimenta/tux-run/releases/tag/demo), which you can open on a phone to install the latest build. Download the APK from the run's **Artifacts** section and install it with `adb install tux-run-debug.apk`.
 
+### Signing key for CI builds
+
+CI signs every APK with the same debug key, so a new demo build installs over the previous one instead of failing with "package conflicts with an existing package". The key lives in the `ANDROID_DEBUG_KEYSTORE_BASE64` repository secret. To create it (needs Java's `keytool`):
+
+```sh
+keytool -genkeypair -keystore tux-run-debug.keystore \
+  -storepass android -keypass android -alias androiddebugkey \
+  -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
+base64 -w0 tux-run-debug.keystore   # on macOS: base64 -i tux-run-debug.keystore
+```
+
+Paste the base64 output into **Settings > Secrets and variables > Actions > New repository secret** with the name `ANDROID_DEBUG_KEYSTORE_BASE64`, and keep the keystore file somewhere safe. If the secret is missing, CI still builds with a one-off key, but the demo release is not updated.
+
 To build locally:
 
 1. Install the export templates (**Editor > Manage Export Templates**).

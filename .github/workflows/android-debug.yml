@@ -45,6 +45,11 @@ jobs:
           rm godot.zip templates.tpz
 
       - name: Configure Android SDK and debug keystore
+        env:
+          # Base64 of a keystore whose key alias is "androiddebugkey" and whose
+          # store and key password are both "android". Using the same key on
+          # every run lets a new demo APK install over the previous one.
+          ANDROID_DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
         run: |
           mkdir -p ~/.config/godot
           cat > ~/.config/godot/editor_settings-${GODOT_VERSION}.tres <<TRES
@@ -54,10 +59,19 @@ jobs:
           export/android/android_sdk_path = "${ANDROID_HOME}"
           export/android/java_sdk_path = "${JAVA_HOME}"
           TRES
-          keytool -genkeypair -v -keystore "$RUNNER_TEMP/debug.keystore" \
-            -storepass android -keypass android -alias androiddebugkey \
-            -dname "CN=Android Debug,O=Android,C=US" \
-            -keyalg RSA -keysize 2048 -validity 10000
+          if [ -n "$ANDROID_DEBUG_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_DEBUG_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/debug.keystore"
+            keytool -list -keystore "$RUNNER_TEMP/debug.keystore" \
+              -storepass android -alias androiddebugkey > /dev/null
+          else
+            # Forks and pull requests from forks can't read the secret. Their
+            # APKs still build, but can't be installed over a demo build.
+            echo "::warning::ANDROID_DEBUG_KEYSTORE_BASE64 is not set, signing with a one-off key"
+            keytool -genkeypair -v -keystore "$RUNNER_TEMP/debug.keystore" \
+              -storepass android -keypass android -alias androiddebugkey \
+              -dname "CN=Android Debug,O=Android,C=US" \
+              -keyalg RSA -keysize 2048 -validity 10000
+          fi
           echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$RUNNER_TEMP/debug.keystore" >> "$GITHUB_ENV"
           echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey" >> "$GITHUB_ENV"
           echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android" >> "$GITHUB_ENV"
@@ -106,9 +120,15 @@ jobs:
           name: tux-run-debug-apk
 
       - name: Update the demo pre-release
+        env:
+          HAS_KEYSTORE: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 != '' }}
         run: |
+          if [ "$HAS_KEYSTORE" != "true" ]; then
+            echo "::error::Set the ANDROID_DEBUG_KEYSTORE_BASE64 secret so demo builds can update each other (see README)"
+            exit 1
+          fi
           SHORT_SHA="${GITHUB_SHA::7}"
-          NOTES="Latest debug build of main (${SHORT_SHA}). Install on Android by opening tux-run-demo.apk and allowing installs from unknown sources."
+          NOTES="Latest debug build of main (${SHORT_SHA}). Install on Android by opening tux-run-demo.apk and allowing installs from unknown sources. Every build is signed with the same key, so a new one installs over the old one."
           mv tux-run-debug.apk tux-run-demo.apk
           gh release delete demo --cleanup-tag --yes || true
           gh release create demo tux-run-demo.apk \
